@@ -5,6 +5,7 @@ import (
 	stdcrypto "crypto"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"os/user"
 	"strconv"
@@ -73,6 +74,9 @@ func (cmd KeyGenerate) run() error {
 	}
 	if alg != packet.PubKeyAlgoRSA && cmd.bits != 4096 {
 		return errors.New("--bits has effect only with 'rsa' key type")
+	}
+	if alg < 30 {
+		fmt.Fprintln(os.Stderr, "⚠️  WARNING: key --type is not quantum-proof; use ML-DSA or SLH-DSA instead")
 	}
 	hashAlg := cmd.hashAlgorithm()
 	if hashAlg == 0 {
