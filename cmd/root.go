@@ -12,8 +12,8 @@ func Command(cfg Config) *cobra.Command {
 		Use:   "enc",
 		Short: "Enc is PGP for humans",
 		Long: `
-			A user-friendly CLI tool to work with PGP keys:
-			create, add, list, encrypt, decrypt, sign, verify signatures.
+A user-friendly CLI tool to work with PGP keys:
+create, add, list, encrypt, decrypt, sign, verify signatures.
 		`,
 		SilenceUsage: true, // do not print usage when command return an error
 	}

@@ -46,7 +46,9 @@ func (cmd KeyGenerate) Command() *cobra.Command {
 	c.Flags().StringVarP(&cmd.name, "name", "n", "", "your full name")
 	c.Flags().StringVarP(&cmd.email, "email", "e", "", "your email address")
 	c.Flags().StringVarP(&cmd.comment, "comment", "c", "", "a note to add to the key")
-	c.Flags().StringVarP(&cmd.ktype, "type", "t", "rsa", "type of the key")
+	// ML-DSA-87 is fast and claimed by NSA to have level 5 security level.
+	// https://www.ietf.org/archive/id/draft-prabel-pquip-pqc-guidance-00.html
+	c.Flags().StringVarP(&cmd.ktype, "type", "t", "ML-DSA-87", "type of the key")
 	c.Flags().IntVarP(&cmd.bits, "bits", "b", 4096, "size of RSA key in bits")
 	c.Flags().StringVar(
 		&cmd.ttl, "ttl", "1y",
@@ -78,6 +80,7 @@ func (cmd KeyGenerate) run() error {
 		DefaultHash:            stdcrypto.SHA256,
 		DefaultCipher:          packet.CipherAES256,
 		DefaultCompressionAlgo: packet.CompressionZLIB,
+		V6Keys:                 true,
 	}
 
 	entity, err := openpgp.NewEntity(username, cmd.comment, email, cfg)
@@ -123,7 +126,10 @@ func (cmd KeyGenerate) Email() string {
 }
 
 func (cmd KeyGenerate) algorithm() packet.PublicKeyAlgorithm {
-	switch strings.ToLower(cmd.ktype) {
+	slug := strings.ToLower(cmd.ktype)
+	slug = strings.ReplaceAll(slug, "-", "")
+	slug = strings.ReplaceAll(slug, "_", "")
+	switch slug {
 	case "rsa":
 		return packet.PubKeyAlgoRSA
 	case "x25519", "eddsa":
@@ -136,6 +142,16 @@ func (cmd KeyGenerate) algorithm() packet.PublicKeyAlgorithm {
 		return packet.PubKeyAlgoECDH
 	case "ecdsa":
 		return packet.PubKeyAlgoECDSA
+	case "mldsa65ed25519", "mldsa65":
+		return packet.PubKeyAlgoMldsa65Ed25519
+	case "mldsa87ed448", "mldsa", "mldsa87":
+		return packet.PubKeyAlgoMldsa87Ed448
+	case "slhdsashake128s":
+		return packet.PubKeyAlgoSlhdsaShake128s
+	case "slhdsashake128f":
+		return packet.PubKeyAlgoSlhdsaShake128f
+	case "slhdsashake256s", "slhdsa":
+		return packet.PubKeyAlgoSlhdsaShake256s
 	default:
 		return 0
 	}
