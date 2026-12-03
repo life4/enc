@@ -14,14 +14,10 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        go-version: ["1.24"]
     steps:
       - uses: actions/setup-go@v3
         with:
-          go-version: ${{ matrix.go-version }}
+          go-version: "1.27"
       - uses: actions/checkout@v3
       - run: go test -v ./...
 
@@ -30,7 +26,7 @@ jobs:
     steps:
       - uses: actions/setup-go@v3
         with:
-          go-version: "1.24"
+          go-version: "1.27"
       - uses: actions/checkout@v3
       - uses: golangci/golangci-lint-action@v7.0.0
 
