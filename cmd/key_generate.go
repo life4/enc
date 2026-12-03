@@ -22,6 +22,7 @@ type KeyGenerate struct {
 	name    string
 	email   string
 	ktype   string
+	hash    string
 	comment string
 	bits    int
 	ttl     string
@@ -48,8 +49,9 @@ func (cmd KeyGenerate) Command() *cobra.Command {
 	c.Flags().StringVarP(&cmd.comment, "comment", "c", "", "a note to add to the key")
 	// ML-DSA-87 is fast and claimed by NSA to have level 5 security level.
 	// https://www.ietf.org/archive/id/draft-prabel-pquip-pqc-guidance-00.html
-	c.Flags().StringVarP(&cmd.ktype, "type", "t", "ML-DSA-87", "type of the key")
+	c.Flags().StringVarP(&cmd.ktype, "type", "t", "ML-DSA-87", "asymmetric encryption algorithm to use")
 	c.Flags().IntVarP(&cmd.bits, "bits", "b", 4096, "size of RSA key in bits")
+	c.Flags().StringVarP(&cmd.hash, "hash", "", "SHA-256", "hash algorithm to use")
 	c.Flags().StringVar(
 		&cmd.ttl, "ttl", "1y",
 		"validity period of the key. Can be a date (2020-12-30) or duration (4y30d, 24h)",
@@ -67,17 +69,21 @@ func (cmd KeyGenerate) run() error {
 
 	alg := cmd.algorithm()
 	if alg == 0 {
-		return fmt.Errorf("unsupported key type: %v", cmd.ktype)
+		return fmt.Errorf("unsupported --type: %v", cmd.ktype)
 	}
 	if alg != packet.PubKeyAlgoRSA && cmd.bits != 4096 {
 		return errors.New("--bits has effect only with 'rsa' key type")
+	}
+	hashAlg := cmd.hashAlgorithm()
+	if hashAlg == 0 {
+		return fmt.Errorf("unsupported --hash: %v", cmd.hash)
 	}
 	cfg := &packet.Config{
 		Algorithm:              alg,
 		RSABits:                cmd.bits,
 		KeyLifetimeSecs:        uint32(ttl.Seconds()),
 		Time:                   crypto.GetTime,
-		DefaultHash:            stdcrypto.SHA256,
+		DefaultHash:            hashAlg,
 		DefaultCipher:          packet.CipherAES256,
 		DefaultCompressionAlgo: packet.CompressionZLIB,
 		V6Keys:                 true,
@@ -152,6 +158,40 @@ func (cmd KeyGenerate) algorithm() packet.PublicKeyAlgorithm {
 		return packet.PubKeyAlgoSlhdsaShake128f
 	case "slhdsashake256s", "slhdsa":
 		return packet.PubKeyAlgoSlhdsaShake256s
+	default:
+		return 0
+	}
+}
+
+func (cmd KeyGenerate) hashAlgorithm() stdcrypto.Hash {
+	slug := strings.ToLower(cmd.hash)
+	slug = strings.ReplaceAll(slug, "-", "")
+	slug = strings.ReplaceAll(slug, "_", "")
+	switch slug {
+	case "sha256":
+		return stdcrypto.SHA256
+	case "sha384":
+		return stdcrypto.SHA384
+	case "sha512":
+		return stdcrypto.SHA512
+	case "sha3224":
+		return stdcrypto.SHA3_224
+	case "sha3256", "sha3":
+		return stdcrypto.SHA3_256
+	case "sha3384":
+		return stdcrypto.SHA3_384
+	case "sha3512":
+		return stdcrypto.SHA3_512
+	case "sha512256":
+		return stdcrypto.SHA512_256
+	case "blake2s256":
+		return stdcrypto.BLAKE2s_256
+	case "blake2b256":
+		return stdcrypto.BLAKE2b_256
+	case "blake2b384":
+		return stdcrypto.BLAKE2b_384
+	case "blake2b512":
+		return stdcrypto.BLAKE2b_512
 	default:
 		return 0
 	}
